@@ -374,11 +374,12 @@ async def balance_handler(message: types.Message):
         return
 
     gardens = farm_data[group_id][user_id].get("gardens", 0)
-    await message.reply(f"🌿 Растений на вашей ферме : {gardens}.\nИспользуйте /farm, чтобы вырастить больше! 🚜")
+    await message.reply(f"🌿 Растений на вашей ферме: {gardens}.\nИспользуйте /farm, чтобы вырастить больше! 🚜")
 
 
 # Не чіпаєм, це шоб бот норм працював
 async def main():
     await dp.start_polling(bot)
 if __name__ == "__main__":
+
     asyncio.run(main())
