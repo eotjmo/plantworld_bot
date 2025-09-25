@@ -126,12 +126,13 @@ async def farm_handler(message: types.Message):
 
     user = farm_data[group_id][user_id]
 
-    # сравниваем даты (только день/месяц/год)
-    if user["last_farm"].date() == now.date():
-        await message.reply("⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка завтра. 🚜")
+    if now - user["last_farm"] < timedelta(hours=24):
+        remaining = timedelta(hours=24) - (now - user["last_farm"])
+        hours = remaining.seconds // 3600
+        minutes = (remaining.seconds % 3600) // 60
+        await message.reply(f"⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка через {hours}ч {minutes}м. 🚜")
         return
 
-    # начисление
     delta = random.randint(-3, 5)
     user["gardens"] += delta
     user["last_farm"] = now
@@ -381,4 +382,5 @@ async def main():
 if __name__ == "__main__":
 
     asyncio.run(main())
+
 
