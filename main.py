@@ -8,7 +8,7 @@ from aiogram import Bot, Dispatcher, types, Router, F
 from aiogram.filters import Command, CommandObject
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 import random
-from datetime import datetime, timedelta, data
+from datetime import datetime, timedelta
 import json, os
 # Переменная токена для бота (Никому не давать)
 TOKEN = "8359002600:AAHHwg4UsVpt-V3joanRr8gR_Gt3KzCQTKw"
@@ -148,7 +148,6 @@ async def farm_handler(message: types.Message):
 
     await message.reply(template.format(user=username, delta=abs(delta), total=total))
     save_data()
-
 
 #/start
 @dp.message(Command("start"))
@@ -382,5 +381,6 @@ async def main():
 if __name__ == "__main__":
 
     asyncio.run(main())
+
 
 
