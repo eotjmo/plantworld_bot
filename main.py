@@ -4,9 +4,13 @@
 # Dispatcher — “менеджер”, который распределяет входящие сообщения по функциям.
 # types — содержит готовые классы для сообщений, кнопок и т. д.
 import asyncio
+
+import logging, re
+
 from aiogram import Bot, Dispatcher, types, Router, F
 from aiogram.filters import Command, CommandObject
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.types import CallbackQuery, ChatMemberUpdated
 import random
 from datetime import datetime, timedelta
 import json, os
@@ -51,60 +55,57 @@ def save_promos():
 # events
 
 positive_events = [
-    "Ух ты! 🌟 Фермер {user} за ночь вырастил +{delta} помидоров!\nТеперь на ферме целых {total} растений! 🌱",
-    "{user} полил грядку волшебной водой 💧.\nУрожай вырос на +{delta}!\nТеперь на ферме {total} растений.",
-    "Фермер {user} нашёл старое бабушкино удобрение 🌿.\nУрожай увеличился на +{delta}!\nТеперь на ферме {total} растений.",
-    "На поле фермера {user} налетел весёлый дождик 🌧️.\nВыросло +{delta} новых растений.\nТеперь на ферме {total} растений. 🌸",
-    "{user} посадил новые семена 🌾\nЗа сутки выросло +{delta} пшеницы!\nТеперь на ферме {total} растений.",
-    "Пчёлы 🐝 решили помочь фермеру {user} с опылением. \nУрожай вырос на +{delta} растений!\nТеперь на ферме {total} растений. 🌼",
-    "Фермер {user} поймал вдохновение ✨\nИ целый день сажал арбузы 🍉.\nУрожай вырос на +{delta} растений!\nТеперь на ферме {total} растений.",
-    # 10/16/2025
-    "🌹 {user} сказал грядке пару ласковых слов 💋\nРастения растаяли от внимания и выросли на +{delta}! 😌\nТеперь на ферме {total} растений.",
-    "🌻 Соседка похвалила грядки фермера {user}!\nРастения от радости подпрыгнули и выросли на +{delta}! 🌱💚\nТеперь на ферме {total} растений. 🎉",
-    "🎵🐸 На ферме {user} прошёл концерт лягушек!\nПод весёлые кваки урожай вырос на +{delta}! 🌿🎶\nТеперь на ферме {total} растений!",
-    "🍀 Удача улыбнулась фермеру {user}!\nОдин кустик внезапно разделился на {delta} новых 🌱✨\nТеперь на ферме {total} растений!",
-    "🎧 {user} включил растениям мотивационные подкасты!\nУрожай вдохновился и вырос на +{delta}! 🚀💪\nТеперь на ферме {total} растений.",
-    "💃 На рассвете {user} станцевал танец фермера 🌅\nЗемля оценила старания — +{delta} растений! 🌾💫\nТеперь на ферме {total} растений.",
-    "☀️ Сегодня солнце особенно улыбнулось ферме {user}!\nРастения решили подрасти на +{delta}! 🌞🌱\nТеперь на ферме {total} растений. 🌿",
-    "☕ Фермер {user} пролил кофе на грядку — и не зря!\nРастения проснулись и выросли на +{delta}! ⚡🌾\nТеперь на ферме {total} растений. 💚",
-    "🌈 Над фермой {user} появилась радуга!\nПрирост урожая составил +{delta}! 💐✨\nТеперь их {total}! 🌻",
-    "🥚 Курица фермера {user} снесла золотое яйцо!\nИ рядом чудом выросло +{delta} растений! 🌟🐔\nТеперь их {total}! 🌿",
-    "👽 На поле {user} приземлился инопланетянин!\nОн подарил суперудобрение — урожай вырос на +{delta}! 🚀🌱\nТеперь на ферме {total} растений! 🌌"
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nУх ты! 🌟 Фермер {user} за ночь вырастил +{delta} помидоров!\n\nТеперь на ферме целых {total} растений! 🌱",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} полил грядку волшебной водой 💧.\nУрожай вырос на +{delta}!\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nФермер {user} нашёл старое бабушкино удобрение 🌿.\nУрожай увеличился на +{delta}!\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nНа поле фермера {user} налетел весёлый дождик 🌧️.\nВыросло +{delta} новых растений.\n\nТеперь на ферме {total} растений. 🌸",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} посадил новые семена 🌾\nЗа сутки выросло +{delta} пшеницы!\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nПчёлы 🐝 решили помочь фермеру {user} с опылением. \nУрожай вырос на +{delta} растений!\n\nТеперь на ферме {total} растений. 🌼",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nФермер {user} поймал вдохновение ✨\nИ целый день сажал арбузы 🍉.\nУрожай вырос на +{delta} растений!\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🌹 {user} сказал грядке пару ласковых слов 💋\nРастения растаяли от внимания и выросли на +{delta}! 😌\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🌻 Соседка похвалила грядки фермера {user}!\nРастения от радости подпрыгнули и выросли на +{delta}! 🌱💚\n\nТеперь на ферме {total} растений. 🎉",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🎵🐸 На ферме {user} прошёл концерт лягушек!\nПод весёлые кваки урожай вырос на +{delta}! 🌿🎶\n\nТеперь на ферме {total} растений!",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🍀 Удача улыбнулась фермеру {user}!\nОдин кустик внезапно разделился на {delta} новых 🌱✨\n\nТеперь на ферме {total} растений!",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🎧 {user} включил растениям мотивационные подкасты!\nУрожай вдохновился и вырос на +{delta}! 🚀💪\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n💃 На рассвете {user} станцевал танец фермера 🌅\nЗемля оценила старания — +{delta} растений! 🌾💫\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n☀️ Сегодня солнце особенно улыбнулось ферме {user}!\nРастения решили подрасти на +{delta}! 🌞🌱\n\nТеперь на ферме {total} растений. 🌿",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n☕ Фермер {user} пролил кофе на грядку — и не зря!\nРастения проснулись и выросли на +{delta}! ⚡🌾\n\nТеперь на ферме {total} растений. 💚",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🌈 Над фермой {user} появилась радуга!\nПрирост урожая составил +{delta}! 💐✨\n\nТеперь их {total}! 🌻",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🥚 Курица фермера {user} снесла золотое яйцо!\nИ рядом чудом выросло +{delta} растений! 🌟🐔\n\nТеперь их {total}! 🌿",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n👽 На поле {user} приземлился инопланетянин!\nОн подарил суперудобрение — урожай вырос на +{delta}! 🚀🌱\n\nТеперь на ферме {total} растений! 🌌"
 ]
 
 negative_events = [
-    "Ой-ой! Фермера {user} атаковала саранча 🦗.\n-{delta} растений погрызено!\nТеперь на ферме {total} растений.🌱",
-    "Зайчик 🐇 побывал на ферме {user}\nИ полакомился {delta} растениями. 🥕\nТеперь на ферме {total} растений.",
-    "Гроза 🌩️ обрушилась на грядку фермера {user}.\nДождём вымыто -{delta} растений.\nТеперь на ферме {total} растений.",
-    "Соседский козёл 🐐 забежал на ферму {user}\nИ съел -{delta} растений.\nТеперь на ферме {total} растений.",
-    "{user} забыл закрыть теплицу ❄️.\nНа улице похолодало и урожай пострадал на -{delta} растений.\nОсталось {total} растений.",
-    "У фермера {user} завелись жуки-долгоносики 🪲.\nФерма потеряла -{delta} растений.\nТеперь на ферме {total} растений.",
-    "{user} нечаянно пролил солёную воду 🧂.\nУрожай уменьшился на -{delta} растений.\nТеперь на ферме {total} растений.",
-    "🐈Кот фермера {user} зарывался в грядку и случайно выкопал -{delta} растений.\nТеперь на ферме {total} растений. 🌿",
-    # 10/16/2025
-    "🤢 Осёл фермера {user} что-то не то съел...\nОн начал рыгать химическими веществами 💨⚗️\nИ спалил -{delta} растений! 🌾🔥\nТеперь на ферме {total} растений.",
-    "🐔 Куры фермера {user} устроили вечеринку!\nЗатоптали -{delta} растений... 😩🌾\nТеперь на ферме {total} растений.",
-    "🤦‍♂️ Сосед фермера {user} решил помочь вырастить растения...\nНо перепутал семена с кормом для рыб 🐠💦\n -{delta} растений завяло! Теперь на ферме {total} растений.",
-    "🌪️ Пыльный смерч пронёсся над фермой {user}!\nОн унёс -{delta} растений... 💨😭\nТеперь на ферме {total} растений.",
-    "☀️ Солнце палило слишком сильно!\nУ фермера {user} подсохло -{delta} растений. 🥵🌿\nТеперь на ферме {total} растений.",
-    "🦦 Крот подкопался под грядку {user}!\nИсчезло -{delta} растений 😢\nТеперь на ферме {total} растений.",
-    "📺 {user} увлёкся сериалом и забыл про полив 😅\nПока смотрел, растения завяли на -{delta}. 🌱💧\nТеперь на ферме {total} растений."
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nОй-ой! Фермера {user} атаковала саранча 🦗.\n-{delta} растений погрызено!\n\nТеперь на ферме {total} растений.🌱",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nЗайчик 🐇 побывал на ферме {user}\nИ полакомился {delta} растениями. 🥕\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nГроза 🌩️ обрушилась на грядку фермера {user}.\nДождём вымыто -{delta} растений.\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nСоседский козёл 🐐 забежал на ферму {user}\nИ съел -{delta} растений.\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} забыл закрыть теплицу ❄️.\nНа улице похолодало и урожай пострадал на -{delta} растений.\n\nОсталось {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nУ фермера {user} завелись жуки-долгоносики 🪲.\nФерма потеряла -{delta} растений.\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} нечаянно пролил солёную воду 🧂.\nУрожай уменьшился на -{delta} растений.\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🐈Кот фермера {user} зарывался в грядку и случайно выкопал -{delta} растений.\n\nТеперь на ферме {total} растений. 🌿",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🤢 Осёл фермера {user} что-то не то съел...\nОн начал рыгать химическими веществами 💨⚗️\nИ спалил -{delta} растений! 🌾🔥\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🐔 Куры фермера {user} устроили вечеринку!\nЗатоптали -{delta} растений... 😩🌾\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🤦‍♂️ Сосед фермера {user} решил помочь вырастить растения...\nНо перепутал семена с кормом для рыб 🐠💦\n -{delta} растений завяло!\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🌪️ Пыльный смерч пронёсся над фермой {user}!\nОн унёс -{delta} растений... 💨😭\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n☀️ Солнце палило слишком сильно!\nУ фермера {user} подсохло -{delta} растений. 🥵🌿\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🦦 Крот подкопался под грядку {user}!\nИсчезло -{delta} растений 😢\n\nТеперь на ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n📺 {user} увлёкся сериалом и забыл про полив 😅\nПока смотрел, растения завяли на -{delta}. 🌱💧\n\nТеперь на ферме {total} растений."
 ]
 
 neutral_events = [
-    "Это надо же!😳\nСтадо уток пролетело над грядкой фермера {user}.🦆\nНо к сожалению, ничего не выросло.\nКоличество растений на ферме - {total}🌿",
-    "{user} посадил фасоль, но вырос один гигантский боб 🌱! Урожай увеличился на +{delta} растений!\nНа ферме {total} растений.",
-    "{user} обнаружил картофелину в форме сердца ❤️. Счёт увеличился на +{delta}!\nНа ферме {total} растений. 🥔",
-    "У {user} вырос странный огурец длиной в метр 🥒. Урожай увеличился на +{delta}!\nНа ферме {total} растений.",
-    "{user} весь день гонял воробьёв 🐦, но растений столько же, сколько было — {total}.",
-    # 10/16/2025
-    "🐱 Кот Матроскин и корова остались ночевать в ангаре 🐄\nМатроскин попробовал её свежее молоко и сказал: «Ммм😏!» 🥛😺\nНа ферме {user} всё спокойно — {total} растений.",
-    "🌹 {user} сказал грядке пару ласковых слов 💋\nРастения растаяли от внимания и выросли на +{delta}! 😌\nНа ферме {total} растений.",
-    "🗣️ Фермер {user} весь день разговаривал с растениями 🌿💬\nОни выслушали, но не выросли 😅\nНа ферме {total} растений.",
-    "📸 На ферму {user} пришёл турист с фотоаппаратом!\nСделал сотню снимков, но урожай не изменился 🤷‍♂️\nНа ферме {total} растений.",
-    "🐈 Кот фермера {user} всю ночь охранял грядки!\nНичего не случилось, но он заслужил миску молока 🥛😺\nНа ферме {total} растений.",
-    "🍕 Ветер принёс запах соседней пиццы!\nРастения слегка заволновались, но не выросли 😂🌱\nНа ферме {total} растений.",
-    "☄️ На ферме {user} упал метеорит!\nК счастью, прямо в пустое место 🌌\nУрожай цел, как и было — {total}! 🌿",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nЭто надо же!😳\nСтадо уток пролетело над грядкой фермера {user}.🦆\nНо к сожалению, ничего не выросло.\n\nКоличество растений на ферме - {total}🌿",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} посадил фасоль, но вырос один гигантский боб 🌱! Урожай увеличился на +{delta} растений!\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} обнаружил картофелину в форме сердца ❤️. Счёт увеличился на +{delta}!\n\nНа ферме {total} растений. 🥔",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\nУ {user} вырос странный огурец длиной в метр 🥒. Урожай увеличился на +{delta}!\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n{user} весь день гонял воробьёв 🐦, но растений столько же, сколько было — {total}.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🐱 Кот Матроскин и корова остались ночевать в ангаре 🐄\nМатроскин попробовал её свежее молоко и сказал: «Ммм😏!» 🥛😺\n\nНа ферме {user} всё спокойно — {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🌹 {user} сказал грядке пару ласковых слов 💋\nРастения растаяли от внимания и выросли на +{delta}! 😌\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🗣️ Фермер {user} весь день разговаривал с растениями 🌿💬\nОни выслушали, но не выросли 😅\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n📸 На ферму {user} пришёл турист с фотоаппаратом!\nСделал сотню снимков, но урожай не изменился 🤷‍♂️\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🐈 Кот фермера {user} всю ночь охранял грядки!\nНичего не случилось, но он заслужил миску молока 🥛😺\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n🍕 Ветер принёс запах соседней пиццы!\nРастения слегка заволновались, но не выросли 😂🌱\n\nНа ферме {total} растений.",
+    "🧑‍🌾ФЕРМЕРСТВО🧑‍🌾\n\n☄️ На ферме {user} упал метеорит!\nК счастью, прямо в пустое место 🌌\n\nУрожай цел, как и было — {total}! 🌿",
 ]
 
 
@@ -158,7 +159,7 @@ async def farm_handler(message: types.Message):
         remaining = timedelta(hours=24) - (now - user["last_farm"])
         hours = remaining.seconds // 3600
         minutes = (remaining.seconds % 3600) // 60
-        await message.reply(f"⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка через {hours}ч {minutes}м. 🚜")
+        await message.reply(f"🧑‍🌾 ФЕРМЕРСТВО 🧑‍🌾\n\n⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка через {hours}ч {minutes}м. 🚜")
         return
 
     delta = random.randint(-3, 5)
@@ -215,7 +216,7 @@ async def help(message: types.Message):
 
         await message.answer( # Это текст, который отвечает бот в лс
             "Оо, неужели у нас появится очередной Фермер? 🧑‍🌾\n\n"
-            "Это круто, но Я работаю только в группах. 🌱\n"
+            "Это круто, Я работаю только в группах. 🌱\n"
             "Добавьте меня в желаемую группу,\n"
             "Прежде чем вы начнёте строить свою ферму! 🚜✨",
             reply_markup=kb.as_markup()
@@ -224,18 +225,19 @@ async def help(message: types.Message):
         await message.reply( # Это текст, который отвечает бот в группах
             "Хэй Йоу! 🧑‍🌾 \n🌱Вот список доступных команд:"
             "\n"
-            "\n/farm - Вырастить/Выкопать растение на ферме."
-            "\n/balance - Узнать личное количество растений на ферме."
-            "\n/top - Список лучших фермеров в группе."
-            "\n/global_top - Глобальный список самых лучших фермеров в мире."
-            "\n/promo - Использовать секретный промокод\n(Можно найти в нашем канале)"
-            "\n\n🗝️ В РАЗРАБОТКЕ:"
-            "\n/duel - Бросить азартный вызов другому фермеру."
-            "\n/sell - Продать урожай и заработать деньги."
-            "\n/shop - Приобрести *плюшки* в магазине."
-            "\n/rebirth - Выкопать все грядки и начать выращивать ферму заново, получив награду."
+            "\n⭐НОВОЕ⭐ :\n⭐/duel - Бросить азартный вызов другому фермеру. ⭐"
             "\n"
-            "\nНаш канал с обновлениями и промокодами: @plantworld_news"
+            "\n☀️ /farm - Вырастить/Выкопать растение на ферме."
+            "\n☀️ /balance - Узнать личное количество растений на ферме."
+            "\n☀️ /top - Список лучших фермеров в группе."
+            "\n☀️ /global_top - Глобальный список самых лучших фермеров в мире."
+            "\n☀️ /promo - Использовать секретный промокод\n(Можно найти в нашем канале)"
+            "\n\n🗝️ В РАЗРАБОТКЕ:"
+            "\n🌑 /sell - Продать урожай и заработать деньги."
+            "\n🌑 /shop - Приобрести *плюшки* в магазине."
+            "\n🌑 /rebirth - Выкопать все грядки и начать выращивать ферму заново, получив награду."
+            "\n"
+            "\nНаш канал с обновлениями и промокодами: @plantworld_news ⭐"
             # "\nСвязь с разработчиками: @plantworld_news"
         )
 
@@ -250,7 +252,7 @@ async def top_group(message: types.Message):
     sorted_users = sorted(farm_data[group_id].items(), key=lambda x: x[1]["gardens"], reverse=True)
     top5 = sorted_users[:5]
 
-    text = "🏆 Топ фермеров группы:\n\n"
+    text = "🏆 ЛУЧШИЕ ФЕРМЕРЫ ГРУППЫ 🏆:\n\n"
     for i, (user_id, data) in enumerate(top5, start=1):
         try:
             user_obj = await bot.get_chat(user_id)
@@ -276,7 +278,7 @@ async def top_global(message: types.Message):
         return
 
     sorted_users = sorted(all_users.items(), key=lambda x: x[1], reverse=True)[:5]
-    text = "🏆 Глобальный топ самых лучших фермеров мира:\n\n"
+    text = "🌏🏆 ЛУЧШИЕ ФЕРМЕРЫ СО ВСЕГО МИРА 🏆🌏:\n\n"
     for i, (user_id, gardens) in enumerate(sorted_users, start=1):
         try:
             user_obj = await bot.get_chat(user_id)
@@ -297,7 +299,7 @@ async def promo_handler(message: types.Message, command: CommandObject):
         return
 
     if not command.args:
-        await message.reply("⚠️ Используйте: /promo <код>")
+        await message.reply("🔑 ПРОМОКОДЫ 🔑\n\n⚠️ Используйте: /promo <код>")
         return
 
     group_id = message.chat.id
@@ -305,12 +307,12 @@ async def promo_handler(message: types.Message, command: CommandObject):
     code = command.args.strip()
 
     if code not in promo_codes:
-        await message.reply("❌ Неверный или несуществующий промокод.")
+        await message.reply("🔑 ПРОМОКОДЫ 🔑\n\n❌ Неверный или несуществующий промокод.")
         return
 
     promo = promo_codes[code]
     if user_id in promo["used_by"]:
-        await message.reply("⚠️ Вы уже использовали этот промокод!")
+        await message.reply("🔑 ПРОМОКОДЫ 🔑\n\n⚠️ Вы уже использовали этот промокод!")
         return
 
     # Проверка юзера в ферме
@@ -326,7 +328,7 @@ async def promo_handler(message: types.Message, command: CommandObject):
     save_promos()
 
     await message.reply(
-        f"🎉 Поздравляем, {message.from_user.first_name}!\n"
+        f"🔑 ПРОМОКОДЫ 🔑\n\n🎉 Поздравляем, {message.from_user.first_name}!\n"
         f"Вы активировали промокод и получили +{promo['gardens']} растений! 🌿"
     )
 
@@ -351,7 +353,7 @@ async def top_group_handler(message: types.Message):
         return
 
     sorted_users = sorted(farm_data[group_id].items(), key=lambda x: x[1]["gardens"], reverse=True)[:10]
-    text = "🏆 Топ фермеров группы:\n\n"
+    text = "🏆 ЛУЧШИЕ ФЕРМЕРЫ ГРУППЫ 🏆:\n\n"
     for i, (uid, data) in enumerate(sorted_users, start=1):
         try:
             u = await bot.get_chat(uid)
@@ -395,12 +397,520 @@ async def balance_handler(message: types.Message):
     group_id = message.chat.id
     user_id = message.from_user.id
     if group_id not in farm_data or user_id not in farm_data[group_id]:
-        await message.reply("У вас пока нет растений. Используйте /farm чтобы начать.")
+        await message.reply("🌿 ЭКОНОМИКА 🌿\n\nУ вас пока нет растений. \nИспользуйте /farm или /promo чтобы начать.")
         return
 
     gardens = farm_data[group_id][user_id].get("gardens", 0)
-    await message.reply(f"🌿 Растений на вашей ферме: {gardens}.\nИспользуйте /farm, чтобы вырастить больше! 🚜")
+    await message.reply(f"🌿 ЭКОНОМИКА 🌿\n\nРастений на вашей ферме: {gardens}.\nИспользуйте /farm, чтобы вырастить больше! 🚜\n\nВы также можете попробовать выиграть фермеров в /duel 😉")
 
+# DUELS
+
+logging.basicConfig(level=logging.INFO)
+
+# состояние ожидания подтверждения: ключ без двоеточий во избежание путаницы
+PENDING_DUELS: dict[str, dict] = {}   # key="g|a|b" -> {stake, created_at}
+DUEL_TIMEOUT_SEC = 120
+CB_PREFIX = "duel"  # префикс для callback_data
+
+def _ensure_user(group_id: int, user_id: int):
+    if group_id not in farm_data:
+        farm_data[group_id] = {}
+    if user_id not in farm_data[group_id]:
+        farm_data[group_id][user_id] = {
+            "gardens": 0,
+            "last_farm": datetime.now() - timedelta(days=1),
+        }
+
+def _mk_key(group_id: int, a_id: int, b_id: int) -> str:
+    a, b = sorted((a_id, b_id))
+    return f"{group_id}|{a}|{b}"
+
+def _expire_old():
+    now = datetime.now()
+    for k in list(PENDING_DUELS.keys()):
+        if (now - PENDING_DUELS[k]["created_at"]).total_seconds() > DUEL_TIMEOUT_SEC:
+            del PENDING_DUELS[k]
+
+async def _parse_duel_args(message: types.Message) -> tuple[int | None, int | None, str | None]:
+    """
+    Возвращает (opponent_id, stake, err_msg).
+    err_msg != None — значит, что-то не распарсилось (скажет что именно).
+    Поддерживает:
+      • reply + /duel <ставка>
+      • /duel @username <ставка>  или  /duel <ставка> @username
+      • /duel <ставка> c text_mention
+      • Скобки/знаки вокруг числа: (10), 10,, ставка=10 и т.п.
+    """
+    text = message.text or ""
+    parts = text.split()
+    if parts and parts[0].startswith("/duel"):  # /duel или /duel@BotName
+        parts = parts[1:]
+
+    opponent_id: int | None = None
+    stake: int | None = None
+    username_token: str | None = None
+
+    # 1) reply даёт сразу user_id
+    if message.reply_to_message:
+        opponent_id = message.reply_to_message.from_user.id
+
+    # 2) entities: text_mention -> id; mention -> @username по оффсетам
+    mention_from_entities = None
+    if message.entities:
+        for ent in message.entities:
+            if ent.type == "text_mention" and getattr(ent, "user", None) and opponent_id is None:
+                opponent_id = ent.user.id
+            elif ent.type == "mention" and mention_from_entities is None:
+                try:
+                    mention_from_entities = text[ent.offset: ent.offset + ent.length]  # например "@user"
+                except Exception:
+                    pass
+
+    # 3) из текста: найдём первый @username и первое число (в любом порядке)
+    for p in parts:
+        if username_token is None and p.startswith("@"):
+            username_token = p
+        if stake is None:
+            m = re.search(r"\d+", p)  # выдёргиваем число даже из "(10)", "ставка=10", "10,"
+            if m:
+                try:
+                    stake = int(m.group(0))
+                except ValueError:
+                    pass
+
+    # приоритет mention из entities
+    if username_token is None and mention_from_entities:
+        username_token = mention_from_entities
+
+    # 4) если не reply/text_mention — резолвим @username через bot.get_chat
+    if opponent_id is None and username_token:
+        try:
+            chat = await bot.get_chat(username_token)
+            opponent_id = chat.id
+        except Exception:
+            return None, stake, f"🎲 ИГРА В КОСТИ 🎲\n\nУважаемый Фермер! 🧑‍🌾\n\nЧтобы вызвать другого фермера на дуэль,\nОтветьте на его сообщение и воспользуйтесь командой:\n\n/duel (Количество Растений 🪲)"
+
+    # 5) ошибки по делу
+    if opponent_id is None and not username_token and not message.reply_to_message:
+        return None, stake, "Чтобы вызвать фермера на игру в кости - ответьте на его сообщение,\nПрописав команду /duel ставка"
+    if stake is None:
+        return opponent_id, None, "🎲 ИГРА В КОСТИ 🎲\n\nОй-ой! 😳\nКажись, такого числа не существует ..\n\nПопробуйте написать другое число. 🧑‍💻"
+
+    return opponent_id, stake, None
+
+logging.basicConfig(level=logging.INFO)
+
+PENDING_DUELS: dict[str, dict] = {}          # key="group|a|b" -> {stake, created_at}
+DUEL_TIMEOUT_SEC = 120
+CB_PREFIX = "duel"
+
+def _ensure_user(group_id: int, user_id: int):
+    if group_id not in farm_data:
+        farm_data[group_id] = {}
+    if user_id not in farm_data[group_id]:
+        farm_data[group_id][user_id] = {
+            "gardens": 0,
+            "last_farm": datetime.now() - timedelta(days=1),
+        }
+
+def _mk_key(group_id: int, a_id: int, b_id: int) -> str:
+    a, b = sorted((a_id, b_id))
+    return f"{group_id}|{a}|{b}"
+
+def _expire_old():
+    now = datetime.now()
+    for k in list(PENDING_DUELS.keys()):
+        if (now - PENDING_DUELS[k]["created_at"]).total_seconds() > DUEL_TIMEOUT_SEC:
+            del PENDING_DUELS[k]
+
+async def _parse_duel_args(message: types.Message) -> tuple[int | None, int | None, str | None]:
+    """
+    Возвращает (opponent_id, stake, err_msg).
+    Поддерживает:
+      • reply + /duel <ставка>
+      • /duel @username <ставка>  или  /duel <ставка> @username
+      • text_mention (клик по контакту)
+      • (10), 10,, ставка=10 — число вытаскивается из токенов
+    """
+    text = message.text or ""
+    parts = text.split()
+    if parts and parts[0].startswith("/duel"):  # /duel или /duel@BotName
+        parts = parts[1:]
+
+    opponent_id: int | None = None
+    stake: int | None = None
+    username_token: str | None = None
+
+    # 1) reply — сразу id
+    if message.reply_to_message:
+        opponent_id = message.reply_to_message.from_user.id
+
+    # 2) entities: text_mention -> id; mention -> @username
+    mention_from_entities = None
+    if message.entities:
+        for ent in message.entities:
+            if ent.type == "text_mention" and getattr(ent, "user", None) and opponent_id is None:
+                opponent_id = ent.user.id
+            elif ent.type == "mention" and mention_from_entities is None:
+                try:
+                    mention_from_entities = text[ent.offset: ent.offset + ent.length]  # "@user"
+                except Exception:
+                    pass
+
+    # 3) из текста: первый @username и первое число (в любом порядке)
+    for p in parts:
+        if username_token is None and p.startswith("@"):
+            username_token = p
+        if stake is None:
+            m = re.search(r"\d+", p)
+            if m:
+                try:
+                    stake = int(m.group(0))
+                except ValueError:
+                    pass
+
+    if username_token is None and mention_from_entities:
+        username_token = mention_from_entities
+
+    # 4) если соперник пока неизвестен — резолвим @username → id
+    if opponent_id is None and username_token:
+        try:
+            chat = await bot.get_chat(username_token)  # принимает "@username"
+            opponent_id = chat.id
+        except Exception as e:
+            return None, stake, f"🎲 ИГРА В КОСТИ 🎲\n\nУважаемый Фермер! 🧑‍🌾\n\nЧтобы вызвать другого фермера на дуэль,\nОтветьте на его сообщение и воспользуйтесь командой:\n\n/duel (Количество Растений 🪲)"
+
+    # 5) явные ошибки
+    if opponent_id is None and not username_token and not message.reply_to_message:
+        return None, stake, "🎲 ИГРА В КОСТИ 🎲\n\nУважаемый Фермер! 🧑‍🌾\n\nЧтобы вызвать другого фермера на дуэль,\nОтветьте на его сообщение и воспользуйтесь командой:\n\n/duel (Количество Растений 🪲)"
+    if stake is None:
+        return opponent_id, None, "🎲 ИГРА В КОСТИ 🎲\n\nОй-ой! 😳\nКажись, такого числа не существует ..\n\nПопробуйте написать другое число. 🧑‍💻"
+
+    return opponent_id, stake, None
+
+async def _duel_entry(message: types.Message):
+    # единая точка входа для двух хендлеров ниже
+    try:
+        if message.chat.type == "private":
+            await message.reply("❌ Дуэли доступны только в группах.")
+            return
+
+        group_id = message.chat.id
+        challenger_id = message.from_user.id
+
+        opponent_id, stake, err = await _parse_duel_args(message)
+        if err:
+            await message.reply(err, parse_mode="Markdown")
+            return
+
+        if stake <= 0:
+            await message.reply("⚠️ Ставка должна быть положительным числом.")
+            return
+        if opponent_id == challenger_id:
+            await message.reply("🎲 ИГРА В КОСТИ 🎲\n\nУважаемый фермер! 🧑‍🌾\nВы не можете вызвать сами себя на дуэль. 😹\nПопробуйте выбрать другого фермера!")
+            return
+
+        _ensure_user(group_id, challenger_id)
+        _ensure_user(group_id, opponent_id)
+
+        if farm_data[group_id][challenger_id]["gardens"] < stake:
+            await message.reply("🎲 ИГРА В КОСТИ 🎲\n\nХэй, Фермер! 🧑‍🌾\nНа вашей ферме недостаточно растений, попробуйте выбрать другую ставку.\n\nЧтобы проверить ваше количество растений, используйте\n/balance")
+            return
+
+        _expire_old()
+        key = _mk_key(group_id, challenger_id, opponent_id)
+        if key in PENDING_DUELS:
+            await message.reply("🎲 ИГРА В КОСТИ 🎲\n\n Между вами уже есть активная дуэль. ⏳\nПодождите ответа соперника.")
+            return
+
+        PENDING_DUELS[key] = {"stake": int(stake), "created_at": datetime.now()}
+
+        a_name = message.from_user.first_name or message.from_user.username or str(challenger_id)
+        try:
+            b_chat = await bot.get_chat(opponent_id)
+            b_name = b_chat.first_name or b_chat.username or str(opponent_id)
+        except Exception:
+            b_name = str(opponent_id)
+
+        cb_accept = f"{CB_PREFIX}|accept|{group_id}|{challenger_id}|{opponent_id}|{stake}"
+        cb_decline = f"{CB_PREFIX}|decline|{group_id}|{challenger_id}|{opponent_id}|{stake}"
+
+        kb = InlineKeyboardBuilder()
+        kb.button(text="✅ ПРИНЯТЬ", callback_data=cb_accept)
+        kb.button(text="❌ ОТКЛОНИТЬ", callback_data=cb_decline)
+        kb.adjust(2)
+
+        await message.reply(
+            f"🎲 ИГРА В КОСТИ 🎲\n\n{a_name} вызывает {b_name} сыграть в Кости.\nНа столе лежит {stake} растений 🌿\n"
+            f"\nУ фермера {b_name} есть {DUEL_TIMEOUT_SEC//60} мин., чтобы ответить на предложение. ⌚",
+            reply_markup=kb.as_markup()
+        )
+    except Exception as e:
+        logging.exception("duel_entry fatal")
+        await message.reply(f"❌ Внутренняя ошибка дуэли: {e}")
+
+# Хендлер 1: обычная команда
+@dp.message(Command("duel"))
+async def duel_cmd(message: types.Message):
+    await _duel_entry(message)
+
+# Хендлер 2: на случай /duel@BotName и кривых клиентов
+@dp.message(F.text.regexp(r"^/duel(?:@\w+)?(?:\s|$)"))
+async def duel_regexp(message: types.Message):
+    await _duel_entry(message)
+
+@dp.callback_query(F.data.startswith(f"{CB_PREFIX}|"))
+async def duel_callbacks(cb: CallbackQuery):
+    try:
+        parts = cb.data.split("|")  # duel|action|group|a|b|stake
+        if len(parts) != 6:
+            await cb.answer("Некорректные данные.", show_alert=True)
+            return
+
+        _, action, g_str, a_str, b_str, s_str = parts
+        group_id = int(g_str); a_id = int(a_str); b_id = int(b_str); stake = int(s_str)
+
+        _expire_old()
+        key = _mk_key(group_id, a_id, b_id)
+        duel = PENDING_DUELS.get(key)
+        if not duel:
+            await cb.answer("\nОй-ой! 🧑‍🌾\n\n⏱️ Время на принятие дуэли прошло!\nКак насчёт попробовать сыграть снова? 😉", show_alert=True)
+            return
+
+        if cb.from_user.id != b_id:
+            await cb.answer("Ой-ой! 🧑‍🌾\n\nВы не можете сделать это.\nКажись, дуэль кинули другому игроку.", show_alert=True)
+            return
+
+        if action == "decline":
+            del PENDING_DUELS[key]
+            a_name = (await bot.get_chat(a_id)).first_name or str(a_id)
+            b_name = (await bot.get_chat(b_id)).first_name or str(b_id)
+            await cb.message.edit_text(f"🎲 ИГРА В КОСТИ 🎲\n\nФермер {b_name} отклонил дуэль от {a_name}.🧑‍🌾\nВидимо, сегодня он не в настроении..")
+            await cb.answer("Дуэль отклонена.")
+            return
+
+        if action == "accept":
+            _ensure_user(group_id, a_id)
+            _ensure_user(group_id, b_id)
+
+            a_bal = farm_data[group_id][a_id]["gardens"]
+            b_bal = farm_data[group_id][b_id]["gardens"]
+
+            if a_bal < stake:
+                del PENDING_DUELS[key]
+                await cb.message.edit_text("🎲 ИГРА В КОСТИ 🎲\n\nУ инициатора дуэли недостаточно растений. Дуэль отменена.\n\nПопробуйте сменить ставку! 😉")
+                await cb.answer()
+                return
+            if b_bal < stake:
+                del PENDING_DUELS[key]
+                await cb.message.edit_text("🎲 ИГРА В КОСТИ 🎲\n\nСегодня у соперника недостаточно растений. Дуэль отменена.\n\nПопробуйте сменить ставку! 😉")
+                await cb.answer()
+                return
+
+            a_roll = random.randint(1, 6)
+            b_roll = random.randint(1, 6)
+
+            if a_roll == b_roll:
+                del PENDING_DUELS[key]
+                await cb.message.edit_text(f"🎲 ИГРА В КОСТИ 🎲\n\nНичья! {a_roll} : {b_roll}\nСтавка {stake} 🌿 возвращена игрокам.")
+                await cb.answer("Ничья.")
+                return
+
+            if a_roll > b_roll:
+                winner_id, loser_id = a_id, b_id
+                winner_roll, loser_roll = a_roll, b_roll
+            else:
+                winner_id, loser_id = b_id, a_id
+                winner_roll, loser_roll = b_roll, a_roll
+
+            farm_data[group_id][winner_id]["gardens"] += stake
+            farm_data[group_id][loser_id]["gardens"] = max(0, farm_data[group_id][loser_id]["gardens"] - stake)
+            save_data()
+
+            w_name = (await bot.get_chat(winner_id)).first_name or str(winner_id)
+            l_name = (await bot.get_chat(loser_id)).first_name or str(loser_id)
+
+            del PENDING_DUELS[key]
+            await cb.message.edit_text(
+                "🎲 ИГРА В КОСТИ 🎲\n\n"
+                f"{w_name} бросил кубик на стол, выпало число - **{winner_roll}**,\n{l_name} тоже бросил кубик на стол, выпало число - **{loser_roll}**\n\n"
+                f"На огород фермера {w_name} привезли +{stake} растений🌿,\nУ фермера {l_name} отобрали -{stake} растений 🌿\n\nПобеду одержал фермер - {w_name}! 🏆",
+                parse_mode="Markdown"
+            )
+            await cb.answer("Дуэль завершена!")
+    except Exception as e:
+        logging.exception("duel_callbacks fatal")
+        await cb.answer(f"Ошибка дуэли: {e}", show_alert=True)
+
+# DUELS
+
+logging.basicConfig(level=logging.INFO)
+
+PENDING_DUELS: dict[str, dict] = {}
+DUEL_TIMEOUT_SEC = 120
+CB_PREFIX = "duel"
+
+def _ensure_user(group_id: int, user_id: int):
+    if group_id not in farm_data:
+        farm_data[group_id] = {}
+    if user_id not in farm_data[group_id]:
+        farm_data[group_id][user_id] = {
+            "gardens": 0,
+            "last_farm": datetime.now() - timedelta(days=1),
+        }
+
+def _mk_key(group_id: int, a_id: int, b_id: int) -> str:
+    a, b = sorted((a_id, b_id))
+    return f"{group_id}|{a}|{b}"
+
+def _expire_old():
+    now = datetime.now()
+    for k in list(PENDING_DUELS.keys()):
+        if (now - PENDING_DUELS[k]["created_at"]).total_seconds() > DUEL_TIMEOUT_SEC:
+            del PENDING_DUELS[k]
+
+
+@dp.message(Command("duel"))
+async def duel_start(message):
+    if message.chat.type == "private":
+        await message.reply("❌ Дуэли доступны только в группах.")
+        return
+
+    if not message.reply_to_message:
+        await message.reply("⚔️ Ответь на сообщение соперника и напиши `/duel <ставка>`", parse_mode="Markdown")
+        return
+
+    parts = message.text.split()
+    if len(parts) < 2 or not parts[1].isdigit():
+        await message.reply("⚠️ Укажи ставку числом. Пример: `/duel 10`", parse_mode="Markdown")
+        return
+
+    stake = int(parts[1])
+    if stake <= 0:
+        await message.reply("⚠️ Ставка должна быть положительным числом.")
+        return
+
+    group_id = message.chat.id
+    challenger_id = message.from_user.id
+    opponent_id = message.reply_to_message.from_user.id
+
+    if challenger_id == opponent_id:
+        await message.reply("🎲 ИГРА В КОСТИ 🎲\n\nУважаемый фермер! 🧑‍🌾\nВы не можете вызвать сами себя на дуэль. 😹\n\nПопробуйте выбрать другого фермера!")
+        return
+
+    _ensure_user(group_id, challenger_id)
+    _ensure_user(group_id, opponent_id)
+
+    if farm_data[group_id][challenger_id]["gardens"] < stake:
+        await message.reply("🎲 ИГРА В КОСТИ 🎲\n\nХэй, Фермер! 🧑‍🌾\nНа вашей ферме недостаточно растений, попробуйте выбрать другую ставку.\n\nЧтобы проверить ваше количество растений, используйте\n/balance")
+        return
+
+    _expire_old()
+    key = _mk_key(group_id, challenger_id, opponent_id)
+    if key in PENDING_DUELS:
+        await message.reply("🎲 ИГРА В КОСТИ 🎲\n\n Между вами уже есть активная дуэль. ⏳\nПодождите ответа соперника.")
+        return
+
+    PENDING_DUELS[key] = {"stake": stake, "created_at": datetime.now()}
+
+    a_name = message.from_user.first_name or str(challenger_id)
+    b_name = message.reply_to_message.from_user.first_name or str(opponent_id)
+
+    cb_accept = f"{CB_PREFIX}|accept|{group_id}|{challenger_id}|{opponent_id}|{stake}"
+    cb_decline = f"{CB_PREFIX}|decline|{group_id}|{challenger_id}|{opponent_id}|{stake}"
+
+    kb = InlineKeyboardBuilder()
+    kb.button(text="✅ ПРИНЯТЬ", callback_data=cb_accept)
+    kb.button(text="❌ ОТКЛОНИТЬ", callback_data=cb_decline)
+    kb.adjust(2)
+
+    await message.reply(
+        f"⚔️ Дуэль! {a_name} вызывает {b_name} на ставку {stake} 🌿\n"
+        f"{b_name}, у тебя {DUEL_TIMEOUT_SEC//60} мин., чтобы ответить.",
+        reply_markup=kb.as_markup()
+    )
+
+
+@dp.callback_query(F.data.startswith(f"{CB_PREFIX}|"))
+async def duel_callbacks(cb: CallbackQuery):
+    parts = cb.data.split("|")
+    if len(parts) != 6:
+        await cb.answer("Некорректные данные.", show_alert=True)
+        return
+
+    _, action, g_str, a_str, b_str, s_str = parts
+    group_id = int(g_str)
+    a_id = int(a_str)
+    b_id = int(b_str)
+    stake = int(s_str)
+
+    _expire_old()
+    key = _mk_key(group_id, a_id, b_id)
+    duel = PENDING_DUELS.get(key)
+    if not duel:
+        await cb.answer("⏱️ Дуэль истекла или уже завершена.", show_alert=True)
+        return
+
+    if cb.from_user.id != b_id:
+        await cb.answer("Ой-ой! 🧑‍🌾\n\nВы не можете сделать это.\nКажись, дуэль кинули другому игроку.", show_alert=True)
+        return
+
+    if action == "decline":
+        del PENDING_DUELS[key]
+        a_name = (await bot.get_chat(a_id)).first_name or str(a_id)
+        b_name = (await bot.get_chat(b_id)).first_name or str(b_id)
+        await cb.message.edit_text(f"🎲 ИГРА В КОСТИ 🎲\n\nФермер {b_name} отклонил дуэль от {a_name}.🧑‍🌾\nВидимо, сегодня он не в настроении..")
+        await cb.answer("Дуэль отклонена.")
+        return
+
+    if action == "accept":
+        _ensure_user(group_id, a_id)
+        _ensure_user(group_id, b_id)
+
+        a_bal = farm_data[group_id][a_id]["gardens"]
+        b_bal = farm_data[group_id][b_id]["gardens"]
+
+        if a_bal < stake:
+            del PENDING_DUELS[key]
+            await cb.message.edit_text("🎲 ИГРА В КОСТИ 🎲\n\nУ инициатора недостаточно растений. Дуэль отменена.\n\nПопробуйте сменить ставку! 😉")
+            return
+        if b_bal < stake:
+            del PENDING_DUELS[key]
+            await cb.message.edit_text("🎲 ИГРА В КОСТИ 🎲\n\nСегодня у соперника недостаточно растений. Дуэль отменена.\n\nПопробуйте сменить ставку! 😉")
+            return
+
+        a_roll = random.randint(1, 6)
+        b_roll = random.randint(1, 6)
+
+        if a_roll == b_roll:
+            del PENDING_DUELS[key]
+            await cb.message.edit_text(f"🎲 ИГРА В КОСТИ 🎲\n\nНичья! {a_roll} : {b_roll}\nСтавка {stake} 🌿 возвращена игрокам.")
+            return
+
+        if a_roll > b_roll:
+            winner_id, loser_id = a_id, b_id
+            winner_roll, loser_roll = a_roll, b_roll
+        else:
+            winner_id, loser_id = b_id, a_id
+            winner_roll, loser_roll = b_roll, a_roll
+
+        farm_data[group_id][winner_id]["gardens"] += stake
+        farm_data[group_id][loser_id]["gardens"] = max(
+            0, farm_data[group_id][loser_id]["gardens"] - stake
+        )
+        save_data()
+
+        w_name = (await bot.get_chat(winner_id)).first_name or str(winner_id)
+        l_name = (await bot.get_chat(loser_id)).first_name or str(loser_id)
+
+        del PENDING_DUELS[key]
+        await cb.message.edit_text(
+            "🎲 ИГРА В КОСТИ 🎲\n\n"
+                f"{w_name} бросил кубик на стол, выпало число - **{winner_roll}**,\n{l_name} тоже бросил кубик на стол, выпало число - **{loser_roll}**\n\n"
+                f"На огород фермера {w_name} привезли +{stake} растений🌿,\nУ фермера {l_name} отобрали -{stake} растений 🌿\n\n\nПобеду одержал фермер - {w_name}! 🏆",
+            parse_mode="Markdown"
+        )
+        await cb.answer("Дуэль завершена!")
 
 # Не чіпаєм, це шоб бот норм працював
 async def main():
@@ -408,6 +918,3 @@ async def main():
 if __name__ == "__main__":
 
     asyncio.run(main())
-
-
-
