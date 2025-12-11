@@ -161,7 +161,7 @@ async def farm_handler(message: types.Message):
         remaining = timedelta(hours=24) - (now - user["last_farm"])
         hours = remaining.seconds // 3600
         minutes = (remaining.seconds % 3600) // 60
-        await message.reply(f"❄️ ФЕРМЕРСТВО ❄️\n\n🎅🦌 Санта Клаус полетел развозить подарки вместе с оленями, они прилетят обратно через {hours}ч {minutes}м. 🎄")
+        await message.reply(f"❄️ ФЕРМЕРСТВО ❄️\n\n🎅 Санта Клаус полетел развозить подарки вместе с оленями,\n🦌Они прилетят обратно через {hours}ч {minutes}м. 🎄")
         return
 
     delta = random.randint(-3, 5)
