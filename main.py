@@ -161,7 +161,7 @@ async def farm_handler(message: types.Message):
         remaining = timedelta(hours=24) - (now - user["last_farm"])
         hours = remaining.seconds // 3600
         minutes = (remaining.seconds % 3600) // 60
-        await message.reply(f"🧑‍🌾 ФЕРМЕРСТВО 🧑‍🌾\n\n⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка через {hours}ч {minutes}м. 🚜")
+        await message.reply(f"❄️ ФЕРМЕРСТВО ❄️\n\n⏳ Упс! На вашей ферме закончилась вода!\nСледующая поставка через {hours}ч {minutes}м. 🚜")
         return
 
     delta = random.randint(-3, 5)
@@ -225,7 +225,7 @@ async def help(message: types.Message):
         )
     else:
         await message.reply( # Это текст, который отвечает бот в группах
-            "Хэй Йоу! 🧑‍🌾 \n🌱Вот список доступных команд:"
+            "Хо-Хо-Хо! 🎅 \n🌱Вот список доступных команд:"
             "\n"
             "\n⭐НОВОЕ⭐ :\n⭐/duel - Бросить азартный вызов другому фермеру. ⭐"
             "\n"
