@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plant World Bot</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+    <header class="bg-[#0d2149] p-5 w-full shadow-lg">
+    <div class="flex items-center gap-5">
+        
+        <button id="btn-profile" class="shrink-0 transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer rounded-full focus:outline-none">
+            <div class="w-[72px] h-[72px] bg-[#d9d9d9] rounded-full overflow-hidden shadow-inner">
+                <img id="header-player-logo" src="" alt="Avatar" class="w-full h-full object-cover hidden">
+            </div>
+        </button>
+
+        <div class="flex-1 flex flex-col justify-center">
+            
+            <div class="flex justify-between items-end mb-2">
+                <h2 class="text-white text-base font-medium tracking-wide" id="header-player-name">Nasssme</h2>
+                <div class="text-white text-sm tracking-wider">
+                    <span id="header-player-progress-text">LVL - 1 (15/50)</span> 
+                    <span>🪴</span>
+                </div>
+            </div>
+
+            <div class="w-full h-4 bg-black/40 rounded-sm overflow-hidden">
+                <div id="header-progress-bar" class="h-full bg-[#f59e0b] transition-all duration-500 ease-out w-[30%]"></div>
+            </div>
+            
+        </div>
+    </div>
+</header>
+<body class="bg-[#050514]">
+    <!-- <div id="game-wrapper">
+    </div> -->
+</body>
+</html>
